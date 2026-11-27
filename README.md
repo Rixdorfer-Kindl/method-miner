@@ -1,94 +1,118 @@
 # Method Miner
 
-输入一项技术（如 `sgRNA CRISPR Cas9`），agent 自己搜开放获取论文、读 Methods、找出用了这项技术（或竞品）的实验室，每条线索附原文证据并由代码核验。
+Enter a technology (e.g. `sgRNA CRISPR Cas9`). The agent searches open-access papers, reads their Methods sections, and identifies laboratories that have used the technology (or competing products). Each lead includes evidence quoted from the original paper and verified by code.
 
-## 本地运行
+## Local Setup
 
 ```bash
 pip install -r requirements.txt
-export TAVILY_API_KEY=...        # 必填
-export LLM_API_KEY=...           # Nebius Token Factory 的 key（也认 NEBIUS_API_KEY）；不填则退化为关键词模式
-uvicorn app:app --reload         # 打开 http://localhost:8000
-python test_smoke.py             # 不联网的逻辑测试
+export TAVILY_API_KEY=...        # Required
+export LLM_API_KEY=...           # Nebius Token Factory key (also accepts NEBIUS_API_KEY); if omitted, falls back to keyword-based mode
+uvicorn app:app --reload         # Open http://localhost:8000
+python test_smoke.py             # Offline logic tests
 ```
 
-可选：`LLM_MODEL`（默认 `Qwen/Qwen3-30B-A3B-Instruct-2507`）、`LLM_BASE_URL`、`TAVILY_DEPTH`（basic/advanced）、`MAX_SECONDS`（默认 240）。
+Optional settings: `LLM_MODEL` (default: `Qwen/Qwen3-30B-A3B-Instruct-2507`), `LLM_BASE_URL`, `TAVILY_DEPTH` (basic/advanced), `MAX_SECONDS` (default: 240).
 
-## 部署（Railway / Render）
+## Deployment (Railway / Render)
 
-上传 `app.py`、`index.html`、`requirements.txt`、`Procfile`（测试文件不用）。在平台的环境变量里填 `TAVILY_API_KEY` 和 `LLM_API_KEY`，启动命令用 Procfile 里那条。部署后先访问 `/health`，确认 `tavily` 和 `llm` 都是 `true`。
+Upload `app.py`, `index.html`, `requirements.txt`, and `Procfile` (test files are not required). Set `TAVILY_API_KEY` and `LLM_API_KEY` in the platform's environment variables. Use the start command specified in the Procfile.
 
-## 工作流程（读代码按这个顺序）
+After deployment, visit `/health` and confirm that both `tavily` and `llm` are `true`.
 
-| 步骤 | 谁来做 | 代码里的位置 |
+## Workflow (Code Reading Order)
+
+| **Step** | **Responsible Component** | **Code Location** |
 |---|---|---|
-| 决定下一步搜什么 / 是否结束 | LLM | `plan_next` |
-| 搜索并拿全文 | Tavily | `tavily_search` / `tavily_extract` |
-| 去重（同一篇文章多个网址） | 代码 | `doc_key` |
-| 切出 Methods 章节 | 代码 | `find_methods` / `select_paragraphs` |
-| 有没有真的用这项技术、怎么用的 | LLM | `build_prompt` / `analyze_paper` |
-| 原句是否真在原文里（防幻觉） | 代码 | `evidence_verified` |
-| 供应商在技术描述附近吗 | 代码 | `find_vendors` / `classify` |
-| 什么时候停 | 代码 | `run_agent` 里的 5 个停止条件 |
+| Decide what to search for next / whether to stop | LLM | `plan_next` |
+| Search and retrieve full text | Tavily | `tavily_search` / `tavily_extract` |
+| Deduplication (multiple URLs for the same paper) | Code | `doc_key` |
+| Extract the Methods section | Code | `find_methods` / `select_paragraphs` |
+| Determine whether and how the technology was actually used | LLM | `build_prompt` / `analyze_paper` |
+| Verify that quoted sentences actually appear in the original text (hallucination prevention) | Code | `evidence_verified` |
+| Check whether a vendor appears near the technology description | Code | `find_vendors` / `classify` |
+| Decide when to stop | Code | 5 stopping conditions in `run_agent` |
 
-## 停止条件（`run_agent`）
+## Stopping Conditions (`run_agent`)
 
-1. agent 自己判断可以结束（第 2 轮起才生效）
-2. 达到最大轮数
-3. 核验通过的线索数达到目标
-4. 连续 2 轮没有新论文
-5. 总时间超过 `MAX_SECONDS`
+1. The agent decides that it can finish (only takes effect from round 2 onward).
+2. The maximum number of rounds is reached.
+3. The number of verified leads reaches the target.
+4. No new papers are found for 2 consecutive rounds.
+5. Total runtime exceeds `MAX_SECONDS`.
 
-无论哪种方式停止，都用已收集的结果正常收尾，不报错。
+Regardless of which condition triggers the stop, the agent completes normally with the results collected so far, rather than returning an error.
 
-## 地区筛选
+## Geographic Filtering
 
-填 `Germany, Berlin` 这样的英文国家/城市。代码在论文开头 6000 字符（作者单位所在处）里匹配，命中的那一行显示为“地区依据”。
+Enter an English country or city, such as `Germany, Berlin`. The code searches the first 6,000 characters of each paper (where author affiliations are usually listed). The matching line is displayed as the "Geographic Evidence".
 
-- 默认是**优先模式**：地区不符的也保留，只是分数低、排后面。
-- 勾选“只保留该地区”是**严格模式**：单位里出现了别的国家的直接丢弃；找不到任何国家信息的仍保留，并标“地区未知”（避免因为抓取到的页面缺作者单位而误杀）。
-- 局限：论文有多个作者单位时，只要任一处命中就算匹配，分不出是不是通讯作者所在地；填城市时，只写了国家的论文会被判为“不符”，所以想按城市筛选时建议同时填上国家。
+- The default is **Priority Mode**: leads from other regions are retained, but receive lower scores and appear further down the list.
+- Selecting "Only keep this region" enables **Strict Mode**: papers whose affiliations explicitly mention another country are discarded. Papers with no identifiable country information are retained and labeled "Region Unknown" (to avoid incorrectly excluding papers whose retrieved pages lack author affiliations).
+- Limitations: If a paper lists multiple affiliations, a match in any one of them is sufficient. The system cannot distinguish whether the matching affiliation belongs to the corresponding author. When filtering by city, papers that mention only the country are classified as "No Match". Therefore, when filtering by city, it is recommended to enter both the country and city.
 
-## 通讯作者与单位（精确到 department）
+## Corresponding Author and Affiliation (Department-Level Precision)
 
-每条线索显示三行：**通讯作者 / Department / 机构**。三项都是从论文开头原样抽取、并由代码核验过的（必须能在论文开头找到原文，找不到就显示“未抽取到”，不会展示模型编的）。
+Each lead displays three lines: **Corresponding Author / Department / Institution**. All three are extracted verbatim from the beginning of the paper and verified by code. Each item must be found in the original text. If it cannot be found, the interface displays "Not Extracted" rather than showing model-generated information.
 
-- 有 LLM 时：模型给出 `department`、`institution`、`affiliation`（整行单位）和 `affiliation_clear`（论文是否明确标出这个单位属于通讯作者）。模型只给了整行时，由代码按逗号拆出系和机构。
-- 没有 LLM 时：代码从 “Correspondence: 姓名” 行取作者，从开头找像作者单位的一行来拆分；因为无法判断它是不是通讯作者的单位，会标“单位对应关系待确认”。
-- 作者邮箱：代码一律丢弃，不保存、不展示。
-- 局限：网页版全文常丢掉作者单位的上标编号，所以模型有时只能猜。`affiliation_clear = false` 时界面会提示你对照原文。
+- With an LLM: The model provides `department`, `institution`, `affiliation` (the complete affiliation line), and `affiliation_clear` (whether the paper explicitly identifies this affiliation as belonging to the corresponding author). If the model only provides the complete affiliation line, the code splits it by commas to extract the department and institution.
+- Without an LLM: The code extracts the author from a line beginning with "Correspondence: Name" and looks for a line near the beginning of the paper that resembles an author affiliation, then splits it into department and institution. Since it cannot determine whether this affiliation belongs to the corresponding author, it is labeled "Affiliation Match Needs Confirmation".
+- Author email addresses: Always discarded by the code. They are neither stored nor displayed.
+- Limitations: Full-text web pages often omit superscript affiliation numbers, so the model may sometimes have to guess. When `affiliation_clear = false`, the interface prompts you to check the original paper.
 
-## 按课题组合并（`same_lab` / `merge_lead`）
+## Grouping Leads by Research Group (`same_lab` / `merge_lead`)
 
-同一个组会持续发类似主题的论文，所以**线索是课题组，不是论文**：通讯作者（姓 + 名首字母）相同，并且机构名里有共同的、有区分度的词，就并成一条线索；论文列表合并，供应商取并集，“课题组持续使用”加分，不再重复占“目标线索数”的名额。
+The same research group often publishes multiple papers on similar topics. Therefore, **a lead represents a research group, not an individual paper**.
 
-刻意保守：任一边缺作者或机构时**不合并**（宁可重复，也不把同名不同人合并，比如很多 “Wang L”）。已知局限：同一城市的两所不同机构（如 FU Berlin 和 HU Berlin）如果通讯作者同名，可能被误合并。
+Leads are merged when the corresponding author (last name + first initial) is the same and the institution names share distinctive common terms. The paper lists are merged, vendor information is combined, and a "Research Group's Continued Use" bonus is added. Repeated papers from the same group do not occupy additional slots in the target lead count.
 
-## 下一步（`lead_next_steps` / `build_next_actions`）
+The matching logic is intentionally conservative: if either side is missing an author or institution, the leads are **not merged**. It is better to have duplicates than to merge different people with the same name (e.g. many researchers named "Wang L").
 
-每条线索的“下一步：怎么联系”：
+Known limitation: Two different institutions in the same city (e.g. FU Berlin and HU Berlin) may be incorrectly merged if their corresponding authors have the same name.
 
-1. 找部门网页：实验室成员页、部门行政 / 采购联系页（Google 搜索入口）。通讯作者通常是 PI，采购多由 lab manager、技术员、博士后或学校采购部门执行。
-2. LinkedIn：按 **“职位 + 单位”**（lab manager / research technician / purchasing）生成搜索链接，**你手动点开查看**。
-3. 切入点：用了竞品 / 没写供应商 / 已是自家客户，各自不同的话术方向。
-4. 证据未通过核验的线索只给一步：先人工核对原文。
+## Next Steps (`lead_next_steps` / `build_next_actions`)
 
-有意不做的事：不自动抓取 LinkedIn、不按具体姓名建档。LinkedIn 不允许爬取，而且个人数据在欧盟要按 GDPR 处理。
+Each lead includes a "Next Step: How to Contact" section.
 
-整体“下一步”会按本次被跳过论文的主要原因给建议（拿不到全文 / 全文没有技术词 / 只是引用没实际使用 / 地区不符 / 属于已找到的课题组），并提供**“继续找新线索”**按钮。
+1. Find the department website: Look for laboratory member pages, departmental administration or procurement contact pages (Google search links). The corresponding author is usually the PI, while purchasing is often handled by lab managers, technicians, postdocs, or the university's procurement department.
+2. LinkedIn: Generate search links based on **"Job Title + Institution"** (lab manager / research technician / purchasing). **You manually open and review the results.**
+3. Sales entry point: Different messaging approaches are suggested depending on whether the lab uses a competitor, has no specified supplier, or is already a customer of your company.
+4. Leads without verified evidence receive only one next step: manually check the original paper first.
 
-## 继续找新线索（`continue_from`）
+Intentionally excluded features: The agent does not automatically scrape LinkedIn or create profiles based on individual names. LinkedIn does not allow scraping, and personal data in the EU must be handled in compliance with GDPR.
 
-点按钮后会带上上一次任务的 id：已读过的论文、已搜过的词（agent 不会重复）、已找到的课题组都被排除，只返回新的课题组；页面和 CSV 里仍然能看到上一次的线索（标“上次已找到”）。注意：任务保存在服务器内存里，**服务重启后就没了**，这时会按全新任务运行。
+The overall "Next Steps" section also provides recommendations based on the main reasons papers were skipped in the current run (full text unavailable / no technology keywords in full text / mentioned only as a citation, not actually used / geographic mismatch / belongs to an already identified research group). It also provides a **"Continue Finding New Leads"** button.
 
-## 打分（`score_lead`，权重在文件里的常量，按你们的优先级改）
+## Continue Finding New Leads (`continue_from`)
 
-规则打分，满分折算到 100，界面上点“分数怎么来的”能看到每一项：线索类型 35（竞品客户最高）、地区 25、发表时间 15、有明确试剂来源原句 10、可联系信息 10（通讯作者 4 + 机构 3 + department 3）、课题组持续使用 10（每多一篇论文 +5）、定位到 Methods 5。没填地区时，地区项不参与，其余项按比例折算到 100。证据没通过核验的线索，分数最高封顶 20，并排在所有已核验线索之后。
+Clicking the button carries over the previous task ID. Papers already read, search terms already used (the agent will not repeat them), and research groups already identified are excluded. Only new research groups are returned.
 
-## 线索类型
+The previous leads remain visible on the page and in the CSV export, labeled "Previously Found".
 
-- **用了竞品**：Methods 里在技术描述附近提到了竞品/其他供应商（切换客户机会）
-- **用该技术·未写明供应商**：用了技术，但没写试剂来源（可能自制，也可能没写）
-- **提到自家产品**：在“我们公司”里填的名字被提到（已有客户/案例）
+Note: Tasks are stored in server memory. They are lost when the service restarts. In that case, the agent runs as a completely new task.
 
-“附近”指供应商名字与技术词相距 250 字符以内（`NEAR_WINDOW`）。这是启发式，界面里会显示原句，联系客户前请人工确认。
+## Scoring (`score_lead`)
+
+The scoring rules are rule-based. The maximum score is converted to 100. Click "How Is the Score Calculated?" in the interface to see the individual components.
+
+Scoring breakdown:
+
+- Lead type: 35 (competitor customers receive the highest score)
+- Geographic match: 25
+- Publication date: 15
+- Explicit reagent source statement: 10
+- Contact information: 10 (corresponding author 4 + institution 3 + department 3)
+- Research group's continued use: 10 (+5 for each additional paper)
+- Located in Methods: 5
+
+If no geographic filter is entered, the geographic component is excluded and the remaining components are proportionally rescaled to 100.
+
+Leads whose evidence has not passed verification are capped at a maximum score of 20 and ranked below all verified leads.
+
+## Lead Types
+
+- **Used Competitor Products**: A competitor or other supplier is mentioned near the technology description in the Methods section (potential switching opportunity).
+- **Used Technology · Supplier Not Specified**: The technology was used, but no reagent source was specified (the reagents may have been self-produced or the source may simply not have been reported).
+- **Mentioned Our Product**: A name entered under "Our Company" is mentioned (existing customer / case study).
+
+"Near" means that the supplier name is within 250 characters of a technology keyword (`NEAR_WINDOW`). This is a heuristic. The interface displays the original sentence for manual review before contacting the lead.
