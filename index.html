@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Method Miner · Find Sale Leads from Method</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1c2330; --muted: #667085; --line: #e4e7ec;
+    --brand: #0f766e; --brand-ink: #fff;
+    --red: #b42318; --red-bg: #fef3f2; --amber: #b54708; --amber-bg: #fffaeb; --green: #067647; --green-bg: #ecfdf3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f141b; --card: #171d26; --ink: #e8ecf2; --muted: #98a2b3; --line: #2a3441;
+      --brand: #2dd4bf; --brand-ink: #062a27; --red-bg: #3a1613; --amber-bg: #3a2a0c; --green-bg: #0f2e1f;
+      --red: #ffb4a9; --amber: #fdc46b; --green: #7ee2a8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.55 -apple-system, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  input[type=text], select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--ink); font: inherit; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; }
+  @media (max-width: 700px) { .grid, .grid3 { grid-template-columns: 1fr; } }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .chip { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px;
+    padding: 4px 12px; font-size: 13px; cursor: pointer; }
+  .chip:hover { border-color: var(--brand); }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+  button.primary { background: var(--brand); color: var(--brand-ink); border: 0; border-radius: 8px;
+    padding: 10px 20px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary:disabled { opacity: .5; cursor: wait; }
+  a.btn { color: var(--brand); text-decoration: none; font-weight: 600; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink); margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .step { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .step:first-of-type { border-top: 0; }
+  .num { width: 24px; height: 24px; border-radius: 50%; background: var(--brand); color: var(--brand-ink);
+    font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+  .q { font-weight: 600; word-break: break-word; }
+  .meta { color: var(--muted); font-size: 13px; }
+  details.log summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.5; color: var(--muted);
+    background: var(--bg); padding: 10px; border-radius: 8px; max-height: 260px; overflow: auto; }
+  .stats { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 8px; }
+  .stat b { font-size: 22px; display: block; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  .lead { border-top: 1px solid var(--line); padding: 14px 0; }
+  .lead:first-of-type { border-top: 0; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .b-competitor { background: var(--red-bg); color: var(--red); }
+  .b-no_vendor { background: var(--amber-bg); color: var(--amber); }
+  .b-own { background: var(--green-bg); color: var(--green); }
+  .b-warn { background: var(--amber-bg); color: var(--amber); margin-left: 6px; }
+  .b-ok { background: var(--green-bg); color: var(--green); margin-left: 6px; }
+  .lead { display: grid; grid-template-columns: 56px 1fr; gap: 12px; }
+  .score { text-align: center; }
+  .score b { display: block; font-size: 24px; line-height: 1.1; }
+  .score span { font-size: 11px; color: var(--muted); }
+  details.parts summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .part { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); max-width: 420px; }
+  .kv { display: grid; grid-template-columns: 84px 1fr; gap: 8px; font-size: 14px; margin-top: 2px; }
+  .kv .k { color: var(--muted); font-size: 12px; padding-top: 2px; }
+  .b-carried { background: var(--bg); color: var(--muted); border: 1px solid var(--line); margin-left: 6px; }
+  .nstep { padding: 8px 0; border-top: 1px solid var(--line); }
+  .nstep:first-of-type { border-top: 0; }
+  .nlinks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-size: 13px; }
+  .nlinks a, .lead a.sub { color: var(--brand); }
+  .act { display: flex; gap: 16px; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .act:first-of-type { border-top: 0; }
+  .title a { color: var(--ink); font-weight: 600; text-decoration: none; }
+  .title a:hover { text-decoration: underline; }
+  blockquote { margin: 8px 0 0; padding: 6px 10px; border-left: 3px solid var(--line); color: var(--muted); font-size: 13px; }
+  .err { color: var(--red); background: var(--red-bg); padding: 10px 12px; border-radius: 8px; margin-top: 12px; }
+  .empty { color: var(--muted); padding: 8px 0; }
+  .call-item { border-top: 1px solid var(--line); padding: 10px 0; }
+  .call-item:first-of-type { border-top: 0; }
+  .call-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .call-meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .call-status { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
+  .call-success { color: var(--green); background: var(--green-bg); }
+  .call-failed { color: var(--red); background: var(--red-bg); }
+  .call-pending { color: var(--amber); background: var(--amber-bg); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Method Miner</h1>
+  <p class="sub">Enter a technology, and the agent searches papers, reads the Methods sections, and identifies laboratories currently using that technology (or competing products). Every lead includes source evidence and is verified by code</p>
+
+  <div class="card">
+    <label for="topic">Technology / product (in English)</label>
+    <input id="topic" type="text" value="sgRNA CRISPR Cas9" placeholder="例如：sgRNA CRISPR Cas9">
+    <div class="chips" id="chips"></div>
+
+    <div class="grid">
+      <div>
+        <label for="extra">Synonyms (comma-separated, optional)</label>
+        <input id="extra" type="text" placeholder="guide RNA, gRNA">
+      </div>
+      <div>
+        <label for="own">Our company / product (optional; used to identify existing customers)</label>
+        <input id="own" type="text" placeholder="例如：GenScript">
+      </div>
+    </div>
+    <label for="comp">Additional competitors (optional, comma-separated; common suppliers are built in)</label>
+    <input id="comp" type="text" placeholder="Exp：Acme Oligos">
+
+    <label for="region">Target region (optional, in English; countries or cities, comma-separated)</label>
+    <input id="region" type="text" placeholder="Exp：Germany, Berlin, Munich">
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="strict"> Keep only results from this region (discard papers whose institution is in another country; retain entries with unknown institution and mark them as “Region unknown”)）</label>
+
+    <div class="grid3">
+      <div><label for="steps">Maximum search rounds</label>
+        <select id="steps"><option>2</option><option selected>4</option><option>6</option></select></div>
+      <div><label for="target">Target number of leads</label>
+        <select id="target"><option>5</option><option selected>10</option><option>20</option></select></div>
+      <div><label for="perq">Results per search round</label>
+        <select id="perq"><option>5</option><option selected>8</option><option>12</option></select></div>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="run">Start Digging</button>
+      <label class="check"><input type="checkbox" id="oa" checked> Search open-access papers only (full text available)</label>
+      <span class="hint" id="status"></span>
+    </div>
+    <div class="err" id="err" hidden></div>
+  </div>
+
+  <div class="card" id="progress" hidden>
+    <h2>Agent are doing:</h2>
+    <div id="steps-list"></div>
+    <details class="log"><summary>log in detail</summary><pre id="trace"></pre></details>
+  </div>
+
+  <div class="card" id="llm-call-card" hidden>
+    <div class="row" style="margin-top:0;justify-content:space-between">
+      <h2 style="margin:0">Token Factory Call Log</h2>
+      <span class="hint" id="llm-call-summary"></span>
+    </div>
+    <p class="hint">Live record of the model calls used by the agent to make decisions. Prompts and API keys are not displayed.</p>
+    <div id="llm-calls"></div>
+  </div>
+
+  <div class="card" id="results" hidden>
+    <div class="row" style="margin-top:0;justify-content:space-between">
+      <h2 style="margin:0">Leads</h2>
+      <a class="btn" id="csv" href="#" hidden>Dowload CSV</a>
+    </div>
+    <div class="stats" id="stats"></div>
+    <p class="hint">Papers from the same research group (same corresponding author + same institution) are merged into one lead. Corresponding authors, departments, and institutions are extracted verbatim from the beginning of each paper and verified; “Not extracted” is shown when this information is not stated. Scores are rule-based, considering technology type, region, recency, contactable information, sustained group usage, and more. Click “How is the score calculated?” to view each factor. “Nearby suppliers” are companies mentioned near the technology description in a paper. This is a heuristic signal—please verify the original sentence before contacting a customer. Leads are based on publicly available information from papers.。</p>
+    <div id="leads"></div>
+  </div>
+
+  <div class="card" id="next" hidden>
+    <h2>Next Step</h2>
+    <div id="next-list"></div>
+  </div>
+</main>
+
+<script>
+// ---- 工具：论文内容来自外部网页，一律转义后再放进页面（防 XSS）----
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "#");
+
+const PRESETS = [
+  ["sgRNA / CRISPR-Cas9", "sgRNA CRISPR Cas9", "guide RNA, gRNA"],
+  ["plasmid construction cloning", "plasmid construction cloning", "Gibson assembly, restriction cloning"],
+  ["recombinant protein expression purification", "recombinant protein expression purification", "His-tag, affinity chromatography"],
+  ["cell-free protein synthesis", "cell-free protein synthesis", "in vitro translation, TXTL"],
+  ["qPCR Probe", "TaqMan probe qPCR", "hydrolysis probe"],
+  ["synthetic oligonucleotides", "synthetic oligonucleotides", "ssODN, antisense oligonucleotide"],
+];
+PRESETS.forEach(([label, topic, extra]) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = label;
+  b.onclick = () => { $("#topic").value = topic; $("#extra").value = extra; };
+  $("#chips").appendChild(b);
+});
+
+let timer = null;
+
+// continueFrom 为空 = 全新任务；有值 = 排除那个任务已读的论文和已找到的课题组，只找新的
+async function start(continueFrom) {
+  $("#err").hidden = true; $("#next").hidden = true;
+  $("#run").disabled = true;
+  $("#status").textContent = "Starting…";
+  const body = {
+    topic: $("#topic").value.trim(), extra_terms: $("#extra").value, own_company: $("#own").value,
+    competitors: $("#comp").value, region: $("#region").value, region_strict: $("#strict").checked,
+    max_steps: +$("#steps").value, target_leads: +$("#target").value,
+    results_per_search: +$("#perq").value, open_access_only: $("#oa").checked, continue_from: continueFrom || "",
+  };
+  try {
+    const r = await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || "request fail");
+    $("#progress").hidden = false; $("#results").hidden = false;
+    $("#steps-list").innerHTML = ""; $("#leads").innerHTML = ""; $("#stats").innerHTML = ""; $("#trace").textContent = "";
+    $("#llm-calls").innerHTML = ""; $("#llm-call-summary").textContent = ""; $("#llm-call-card").hidden = true;
+    $("#csv").hidden = true;
+    poll(j.job_id);
+  } catch (e) {
+    $("#err").textContent = String(e.message || e); $("#err").hidden = false;
+    $("#run").disabled = false; $("#status").textContent = "";
+  }
+}
+$("#run").onclick = () => start("");
+
+function renderNext(j) {
+  const acts = j.next_actions || [];
+  $("#next").hidden = !acts.length;
+  $("#next-list").innerHTML = acts.map((a) => `
+    <div class="act"><div><b>${esc(a.title)}</b><div class="meta">${esc(a.detail)}</div></div>
+      ${a.action === "continue" ? `<button class="primary" data-continue="${esc(j.id)}">Find New Leads</button>` : ""}</div>`).join("");
+  document.querySelectorAll("[data-continue]").forEach((b) => { b.onclick = () => start(b.dataset.continue); });
+}
+
+function poll(id) {
+  clearInterval(timer);
+  const tick = async () => {
+    try {
+      const r = await fetch("/api/jobs/" + id);
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.detail || "Search Fail");
+      render(j);
+      if (j.status !== "running") {
+        clearInterval(timer);
+        $("#run").disabled = false;
+        $("#status").textContent = j.status === "done" ? "Done" : "Error";
+        if (j.status === "error") { $("#err").textContent = j.error || "Unkown Error"; $("#err").hidden = false; }
+        $("#csv").href = `/api/jobs/${id}/csv`; $("#csv").hidden = false;
+        renderNext(j);
+      } else {
+        $("#status").textContent = "agent working hard now…";
+      }
+    } catch (e) {
+      clearInterval(timer); $("#run").disabled = false;
+      $("#err").textContent = String(e.message || e); $("#err").hidden = false;
+    }
+  };
+  tick(); timer = setInterval(tick, 1500);
+}
+
+function renderLlmCalls(calls) {
+  const items = Array.isArray(calls) ? calls : [];
+  $("#llm-call-card").hidden = items.length === 0;
+  if (!items.length) return;
+
+  const succeeded = items.filter((c) => c.status === "success").length;
+  const failed = items.filter((c) => c.status !== "success").length;
+  $("#llm-call-summary").textContent = `${items.length} call${items.length === 1 ? "" : "s"} · ${succeeded} successful${failed ? ` · ${failed} failed` : ""}`;
+
+  $("#llm-calls").innerHTML = items.map((c, i) => {
+    const status = String(c.status || "unknown");
+    const statusClass = status === "success" ? "call-success" : (status === "failed" ? "call-failed" : "call-pending");
+    const tokens = [c.prompt_tokens, c.completion_tokens, c.total_tokens].some((v) => v != null)
+      ? `Prompt ${c.prompt_tokens ?? "—"} · Completion ${c.completion_tokens ?? "—"} · Total ${c.total_tokens ?? "—"} tokens`
+      : "Token usage unavailable";
+    const requestId = c.request_id ? `Request ID: ${esc(c.request_id)}` : "Request ID unavailable";
+    const error = c.error ? `<div class="call-meta">Error: ${esc(c.error)}</div>` : "";
+    return `<div class="call-item">
+      <div class="call-head">
+        <b>${i + 1}. ${esc(c.purpose || "Model call")}</b>
+        <span class="call-status ${statusClass}">${esc(status)}</span>
+      </div>
+      <div class="call-meta">Provider: ${esc(c.provider || "Nebius Token Factory")} · Model: ${esc(c.model || "Not reported")}</div>
+      <div class="call-meta">${c.latency_ms == null ? "Latency unavailable" : `Latency: ${esc(c.latency_ms)} ms`} · ${tokens}</div>
+      <div class="call-meta">${requestId}</div>
+      ${c.response_parsed === false ? '<div class="call-meta">The response was received but could not be parsed as expected.</div>' : ""}
+      ${error}
+    </div>`;
+  }).join("");
+}
+
+function render(j) {
+  $("#trace").textContent = j.trace.join("\n");
+  renderLlmCalls(j.llm_calls || []);
+  $("#steps-list").innerHTML = j.steps.map((s) => `
+    <div class="step"><div class="num">${s.n}</div><div>
+      <div class="q">${esc(s.query)}</div>
+      <div class="meta">${esc(s.reason || "")}</div>
+      <div class="meta">${s.results == null ? "Searching…" :
+        `Returned ${s.results} results · New papers ${s.fresh} · Full texts read ${s.read ?? "…"} · New leads ${s.new_leads ?? "…"}`}</div>
+    </div></div>`).join("");
+
+  const st = j.stats || {};
+  const verified = j.leads.filter((l) => l.evidence_verified).length;
+  const statRows = [["Leads (research groups)", j.leads.length], ["Evidence verified", verified], ["Papers read", st.papers_read ?? "…"]];
+  if (st.labs_merged) statRows.push(["Papers from same group merged", st.labs_merged]);
+  if (st.known_labs_excluded) statRows.push(["Previously known groups excluded", st.known_labs_excluded]);
+  statRows.push(["Time elapsed (s)", st.seconds ?? "…"]);
+  $("#stats").innerHTML = statRows.map(([k, v]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+
+  if (!j.leads.length) {
+    $("#leads").innerHTML = `<div class="empty">${j.status === "running" ? "No leads yet—the agent is still reading papers…" : "No leads found. Try different wording or add synonyms."}</div>`;
+    return;
+  }
+  $("#leads").innerHTML = j.leads.map((l) => {
+    const vend = l.vendors_near.map((v) => `<div><b>${esc(v.vendor)}</b>: <span class="meta">${esc(v.sentence)}</span></div>`).join("");
+    const kv = (k, v) => `<div class="kv"><span class="k">${k}</span><span>${v ? esc(v) : '<span class="meta">Not extracted</span>'}</span></div>`;
+    const who = kv("Corresponding author", l.corresponding_author) + kv("Department", l.department) + kv("Institution", l.institution);
+    const affNote = (l.department || l.institution) && !l.affiliation_clear
+      ? '<span class="badge b-warn" title="The paper does not clearly indicate which affiliation belongs to the corresponding author. Please verify against the original text.">Affiliation mapping needs confirmation</span>' : "";
+    const carried = l.carried ? '<span class="badge b-carried">Found previously</span>' : "";
+    const papers = l.papers || [];
+    const groupPapers = papers.length > 1
+      ? `<div class="meta" style="margin-top:6px">${papers.length} papers from the same research group use this technology: ${papers.map((p) =>
+          `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener noreferrer">${esc((p.year ? p.year + " " : "") + p.title.slice(0, 50))}</a>`).join(" · ")}</div>` : "";
+    const next = (l.next_steps || []).map((s) => `<div class="nstep"><b>${esc(s.title)}</b><div class="meta">${esc(s.detail)}</div>
+      <div class="nlinks">${(s.links || []).map((k) => `<a href="${esc(safeUrl(k.url))}" target="_blank" rel="noopener noreferrer">${esc(k.text)}</a>`).join("")}</div></div>`).join("");
+    const regBadge = l.region.label ? `<span class="badge ${l.region.status === "match" ? "b-ok" : "b-warn"}" title="${esc(l.region.note)}">${esc(l.region.label)}</span>` : "";
+    const parts = l.score_parts.map((p) => `<div class="part"><span>${esc(p.label)}</span><span>${p.points} / ${p.max}</span></div>`).join("");
+    return `<div class="lead"><div class="score"><b>${l.score}</b><span>points</span></div><div>
+      <div><span class="badge b-${esc(l.lead_type)}">${esc(l.lead_label)}</span>
+        ${regBadge}
+        ${l.evidence_verified ? '<span class="badge b-ok">Evidence verified</span>' : '<span class="badge b-warn">Evidence failed verification</span>'}
+        ${l.methods_found ? "" : '<span class="badge b-warn">Methods section not located</span>'}
+        ${affNote}${carried}</div>
+      <div class="title" style="margin-top:6px"><a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.title)}</a>
+        <span class="meta">${esc(l.year)}</span></div>
+      <div style="margin-top:6px">${who}</div>
+      ${l.how_used ? `<div style="margin-top:4px">${esc(l.how_used)}</div>` : ""}
+      ${l.evidence ? `<blockquote>${esc(l.evidence)}</blockquote>` : ""}
+      ${vend ? `<div style="margin-top:8px"><span class="meta">Suppliers mentioned near the technology description:</span>${vend}</div>` : ""}
+      ${l.vendors_elsewhere.length ? `<div class="meta" style="margin-top:4px">Also mentioned elsewhere in the Methods section: ${l.vendors_elsewhere.map(esc).join(", ")}</div>` : ""}
+      ${l.region.status === "match" && l.region.note ? `<div class="meta" style="margin-top:4px">Region basis: ${esc(l.region.note)}</div>` : ""}
+      ${groupPapers}
+      <details class="parts"><summary>How is the score calculated?</summary>${parts}</details>
+      <details class="parts"><summary>Next steps: how to contact</summary>${next || '<div class="meta">None yet</div>'}</details>
+    </div></div>`;
+  }).join("");
+}
+</script>
+</body>
+</html>
