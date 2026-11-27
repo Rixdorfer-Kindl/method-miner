@@ -141,12 +141,15 @@
   </div>
 
   <div class="card" id="llm-call-card" hidden>
-    <div class="row" style="margin-top:0;justify-content:space-between">
-      <h2 style="margin:0">Token Factory Call Log</h2>
-      <span class="hint" id="llm-call-summary"></span>
-    </div>
-    <p class="hint">Live record of the model calls used by the agent to make decisions. Prompts and API keys are not displayed.</p>
-    <div id="llm-calls"></div>
+    <details>
+      <summary style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+        <h2 style="margin:0">Token Factory Call Log</h2>
+        <span class="hint" id="llm-call-summary"></span>
+      </summary>
+
+      <p class="hint">Live record of the model calls used by the agent to make decisions. Prompts and API keys are not displayed.</p>
+     <div id="llm-calls"></div>
+    </details>
   </div>
 
   <div class="card" id="results" hidden>
